@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zeroplate - Working Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+   <style>
+    #map { height: 320px; width: 100%; border-radius: 0.75rem; }
+    
+    /* Print rules so only certificate prints when downloading */
+    @media print {
+      body * { visibility: hidden; }
+      #certificate-view, #certificate-view * { visibility: visible; }
+      #certificate-view {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: 4px double #d97706 !important;
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+  <!-- Navigation Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <div class="bg-amber-500 text-slate-900 p-2 rounded-lg font-black text-xl">
+          <i class="fa-solid fa-utensils"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white">ZEROPLATE</h1>
+          <p class="text-xs text-amber-400 font-medium">Food Redistribution Engine</p>
+        </div>
+      </div>
+
+             <!-- Get Certificate Button -->
+        <button onclick="openCertificateModal()" class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-900 font-black         text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5">
+          <i class="fa-solid fa-award text-sm"></i>
+          <span>गेट सर्टिफिकेट / Certificate</span>
+        </button>
+
+      <!-- Role Selector Switcher -->
+      <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button onclick="setRole('donor')" id="btn-donor" class="role-btn px-3 py-1.5 text-xs font-bold rounded-lg transition bg-amber-500 text-slate-900">
+          <i class="fa-solid fa-store mr-1"></i> Donor
+        </button>
+        <button onclick="setRole('ngo')" id="btn-ngo" class="role-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white">
+          <i class="fa-solid fa-hands-holding-child mr-1"></i> NGO / Shelter
+        </button>
+        <button onclick="setRole('volunteer')" id="btn-volunteer" class="role-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white">
+          <i class="fa-solid fa-motorcycle mr-1"></i> Runner
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Impact Ribbon -->
+  <section class="bg-emerald-600 text-white py-2.5 px-4 shadow-inner">
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center text-xs font-semibold gap-2">
+      <div class="flex items-center space-x-2">
+        <span class="w-2 h-2 bg-emerald-300 rounded-full animate-ping"></span>
+        <span>LIVE NETWORK STATUS: 12 Active Batches Available</span>
+      </div>
+      <div class="flex space-x-6">
+        <span><b id="total-meals">1,482</b> Meals Saved</span>
+        <span><b id="total-kg">620</b> kg Food Saved</span>
+        <span><b id="total-co2">1.55</b> Tons CO₂ Avoided</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Dynamic Action Area -->
+    <div class="lg:col-span-5 space-y-6">
+
+      <!-- DONOR PANEL -->
+      <div id="panel-donor" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="font-bold text-slate-900 text-lg flex items-center gap-2">
+            <i class="fa-solid fa-plus-circle text-amber-500"></i> List Surplus Food
+          </h2>
+          <span class="text-xs font-medium text-slate-400">Step 1 of 3</span>
+        </div>
+
+        <form id="donation-form" onsubmit="handleDonation(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Donor Business / Hotel Name</label>
+            <input type="text" id="donor-name" value="Grand Hotel Lucknow" required class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Food Item Category</label>
+              <select id="food-type" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                <option value="Cooked Meals (Rice/Dal/Curry)">Cooked Meals</option>
+                <option value="Bakery & Snacks">Bakery & Snacks</option>
+                <option value="Raw Produce / Vegetables">Raw Produce</option>
+                <option value="Packaged Foods">Packaged Foods</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Quantity (Servings)</label>
+              <input type="number" id="food-qty" value="45" min="5" required class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Cooked Time</label>
+              <input type="time" id="food-time" value="13:30" required class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Estimated Shelf Life</label>
+              <select id="food-expiry" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                <option value="3 Hours">3 Hours (Urgent)</option>
+                <option value="5 Hours">5 Hours</option>
+                <option value="12 Hours">12 Hours</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-extrabold text-xs py-3 rounded-xl transition shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-paper-plane"></i> Broadcast Surplus Food Request
+          </button>
+        </form>
+      </div>
+
+      <!-- NGO PANEL -->
+      <div id="panel-ngo" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hidden">
+        <h2 class="font-bold text-slate-900 text-lg mb-2 flex items-center gap-2">
+          <i class="fa-solid fa-hand-holding-heart text-emerald-600"></i> Available Food Broadcasts
+        </h2>
+        <p class="text-xs text-slate-500 mb-4">Claim batches for immediate pickup to feed local shelters.</p>
+        
+        <div id="ngo-feed" class="space-y-3 max-h-80 overflow-y-auto">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- VOLUNTEER PANEL -->
+      <div id="panel-volunteer" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hidden">
+        <h2 class="font-bold text-slate-900 text-lg mb-2 flex items-center gap-2">
+          <i class="fa-solid fa-truck-fast text-sky-600"></i> Active Dispatch Jobs
+        </h2>
+        <p class="text-xs text-slate-500 mb-4">Accept delivery routes to transport food safely.</p>
+        
+        <div id="volunteer-feed" class="space-y-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Live Notification Box -->
+      <div id="status-toast" class="bg-slate-900 text-white p-4 rounded-xl text-xs space-y-1 hidden">
+        <div class="font-bold text-amber-400 flex items-center gap-2">
+          <i class="fa-solid fa-bell"></i> System Alert
+        </div>
+        <div id="toast-msg" class="text-slate-300">Food batch successfully broadcasted!</div>
+      </div>
+
+    </div>
+
+    <!-- Right Column: Interactive Map & Live Feed -->
+    <div class="lg:col-span-7 space-y-6">
+
+      <!-- Map Container -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-map-location-dot text-indigo-600"></i> Real-Time Food Routing Map
+          </h3>
+          <span class="text-xs bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full font-bold">Active Geofence</span>
+        </div>
+        
+        <div id="map"></div>
+      </div>
+
+      <!-- Live Stream Dashboard -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-list-check text-slate-600"></i> Live Dispatch Queue
+        </h3>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 font-bold">
+                <th class="py-2 px-2">Donor</th>
+                <th class="py-2 px-2">Food Detail</th>
+                <th class="py-2 px-2">Servings</th>
+                <th class="py-2 px-2">Status</th>
+              </tr>
+            </thead>
+            <tbody id="queue-table-body" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    // Initialize Map
+    let map = L.map('map').setView([26.8467, 80.9462], 13); // Lucknow center
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    // Initial Mock Data
+    let items = [
+      { id: 1, donor: "Hotel Clarks Avadh", item: "Paneer & Rice Packets", qty: 30, time: "3 Hours left", status: "Claimed", lat: 26.8500, lng: 80.9400 },
+      { id: 2, donor: "SMS College Canteen", item: "Samosas & Veg Wraps", qty: 50, time: "2 Hours left", status: "Pending", lat: 26.8300, lng: 80.9300 }
+    ];
+
+    let markers = [];
+
+    function renderMap() {
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      items.forEach(item => {
+        let marker = L.marker([item.lat, item.lng]).addTo(map)
+          .bindPopup(`<b>${item.donor}</b><br>${item.item} (${item.qty} servings)<br>Status: <b>${item.status}</b>`);
+        markers.push(marker);
+      });
+    }
+
+    function renderQueue() {
+      const tbody = document.getElementById('queue-table-body');
+      tbody.innerHTML = '';
+      items.forEach(item => {
+        let badgeClass = item.status === 'Pending' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-2 font-bold text-slate-800">${item.donor}</td>
+            <td class="py-2.5 px-2 text-slate-600">${item.item}</td>
+            <td class="py-2.5 px-2 font-semibold text-slate-700">${item.qty}</td>
+            <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${item.status}</span></td>
+          </tr>
+        `;
+      });
+
+      renderNGOFeed();
+      renderVolunteerFeed();
+      renderMap();
+    }
+
+    function renderNGOFeed() {
+      const feed = document.getElementById('ngo-feed');
+      feed.innerHTML = '';
+      let pending = items.filter(i => i.status === 'Pending');
+
+      if (pending.length === 0) {
+        feed.innerHTML = `<p class="text-xs text-slate-400 italic">No available batches waiting to be claimed right now.</p>`;
+        return;
+      }
+
+      pending.forEach(i => {
+        feed.innerHTML += `
+          <div class="border border-slate-200 p-3 rounded-xl bg-slate-50 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-xs text-slate-800">${i.donor}</div>
+              <div class="text-xs text-slate-600">${i.item} • ${i.qty} Meals</div>
+              <div class="text-[10px] text-amber-600 font-bold mt-1"><i class="fa-regular fa-clock"></i> Expiry: ${i.time}</div>
+            </div>
+            <button onclick="claimBatch(${i.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition">
+              Claim Food
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    function renderVolunteerFeed() {
+      const feed = document.getElementById('volunteer-feed');
+      feed.innerHTML = '';
+      let claimed = items.filter(i => i.status === 'Claimed');
+
+      if (claimed.length === 0) {
+        feed.innerHTML = `<p class="text-xs text-slate-400 italic">No active dispatch jobs ready for delivery.</p>`;
+        return;
+      }
+
+      claimed.forEach(i => {
+        feed.innerHTML += `
+          <div class="border border-slate-200 p-3 rounded-xl bg-slate-50 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-xs text-slate-800">${i.donor}</div>
+              <div class="text-xs text-slate-600">${i.item} • Ready for pickup</div>
+            </div>
+            <button onclick="deliverBatch(${i.id})" class="bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition">
+              Complete Delivery
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    function setRole(role) {
+      document.querySelectorAll('.role-btn').forEach(b => {
+        b.classList.remove('bg-amber-500', 'text-slate-900');
+        b.classList.add('text-slate-400');
+      });
+
+      document.getElementById(`btn-${role}`).classList.add('bg-amber-500', 'text-slate-900');
+      document.getElementById(`btn-${role}`).classList.remove('text-slate-400');
+
+      document.getElementById('panel-donor').classList.add('hidden');
+      document.getElementById('panel-ngo').classList.add('hidden');
+      document.getElementById('panel-volunteer').classList.add('hidden');
+
+      document.getElementById(`panel-${role}`).classList.remove('hidden');
+    }
+
+    function handleDonation(e) {
+      e.preventDefault();
+      const name = document.getElementById('donor-name').value;
+      const type = document.getElementById('food-type').value;
+      const qty = parseInt(document.getElementById('food-qty').value);
+      const expiry = document.getElementById('food-expiry').value;
+
+      const newItem = {
+        id: Date.now(),
+        donor: name,
+        item: type,
+        qty: qty,
+        time: expiry,
+        status: "Pending",
+        lat: 26.8467 + (Math.random() - 0.5) * 0.04,
+        lng: 80.9462 + (Math.random() - 0.5) * 0.04
+      };
+
+      items.unshift(newItem);
+      renderQueue();
+      showToast(`Success! Listed ${qty} meals from ${name}. Broadcasted to nearby NGOs.`);
+    }
+
+    function claimBatch(id) {
+      let item = items.find(i => i.id === id);
+      if (item) {
+        item.status = "Claimed";
+        renderQueue();
+        showToast(`Batch claimed! Volunteer notified for pickup from ${item.donor}.`);
+      }
+    }
+
+    function deliverBatch(id) {
+      let index = items.findIndex(i => i.id === id);
+      if (index !== -1) {
+        let item = items[index];
+        // update stats
+        let currentMeals = parseInt(document.getElementById('total-meals').innerText.replace(',', ''));
+        document.getElementById('total-meals').innerText = (currentMeals + item.qty).toLocaleString();
+        
+        items.splice(index, 1);
+        renderQueue();
+        showToast(`Delivery completed! ${item.qty} meals delivered successfully.`);
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('status-toast');
+      document.getElementById('toast-msg').innerText = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    // Initial render
+    renderQueue();
+  </script>
+</body>
+</html>
+```eof
